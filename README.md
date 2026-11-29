@@ -62,7 +62,7 @@ metadata.json # 最新の「内容現在」日・件数など
 
 ## GitHub Actions による自動更新
 
-`.github/workflows/sync.yml` を同梱しています。毎日 9:00（JST）に `reiki_menu.html` の「内容現在」を確認し、更新があった場合のみ全件同期して自動コミット・プッシュします。
+`.github/workflows/sync.yml` を同梱しています。毎日 9:00（JST）に `reiki_menu.html` の「内容現在」を確認し、更新があった場合のみ全件同期して自動コミット・プッシュします。また、GitHub Actions の 60 日間無活動による自動停止を防ぐため、月 1 回 `last_checked.txt` に最終確認日時を記録して自動コミットします。
 
 ## 運用・法務上の注意点
 
