@@ -1,0 +1,47 @@
+name: Sync Tochigi Reikishu
+
+on:
+  schedule:
+    # Check once a week on Monday at 09:00 JST (00:00 UTC).
+    # Exits immediately with 1 HTTP request if 内容現在 has not changed.
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force re-sync even if 内容現在 is unchanged"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure Git author
+        run: |
+          git config user.name "tochigi-reiki-bot"
+          git config user.email "tochigi-reiki-bot@users.noreply.github.com"
+
+      - name: Sync Tochigi Reikishu and commit changes
+        env:
+          PYTHONPATH: src
+        run: |
+          FLAGS="--delay 1.0 --commit"
+          if [ "${{ inputs.force }}" = "true" ]; then
+            FLAGS="$FLAGS --force"
+          fi
+          python3 -m tochigi_reiki.cli sync $FLAGS
+
+      - name: Push changes
+        run: git push
