@@ -2,9 +2,9 @@ name: Sync Tochigi Reikishu
 
 on:
   schedule:
-    # Check once a week on Monday at 09:00 JST (00:00 UTC).
+    # Check daily at 09:00 JST (00:00 UTC).
     # Exits immediately with 1 HTTP request if 内容現在 has not changed.
-    - cron: "0 0 * * 1"
+    - cron: "0 0 * * *"
   workflow_dispatch:
     inputs:
       force:
