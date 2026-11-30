@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
 
 test('project-site URL, all-law search, Copilot, exports, history and safe rendering', {timeout: 120000}, async () => {
-  const assets = {'html': 'text/html', 'css': 'text/css', 'mjs': 'text/javascript', 'json': 'application/json'};
+  const assets = {'html': 'text/html', 'css': 'text/css', 'js': 'text/javascript', 'json': 'application/json'};
   const prefix = '/tochigi-reiki-git/';
   const server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -64,7 +64,10 @@ test('project-site URL, all-law search, Copilot, exports, history and safe rende
     const hostileContent = '<script>window.reikiXss = true</script>';
     const result = {as_of_date: corpus.as_of_date, results: [{id: snapshot.candidates[0].id,
       type: '要確認', reason: hostileContent, dependencies: [{target: hostileContent}]}]};
-    await page.locator('#import-text').fill(JSON.stringify(result));
+    await page.locator('#import-file').setInputFiles({
+      name: 'copilot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(result)),
+    });
+    await page.waitForFunction(() => document.querySelector('#import-text').value.includes('要確認'));
     await page.locator('#import-analysis').click();
     await page.getByText('AI分析 1件を取り込みました', {exact: false}).waitFor();
     await page.locator('#results summary').first().click();
@@ -99,7 +102,8 @@ test('project-site URL, all-law search, Copilot, exports, history and safe rende
     await page.locator('#history-result table').waitFor();
     assert.match(await page.locator('#history-result').innerText(), /県税の課税免除/);
     assert.deepEqual(errors, []);
-    assert.ok(requests.every(url => url.startsWith(origin + prefix)));
+    const externalRequests = requests.filter(url => /^https?:/.test(url) && !url.startsWith(origin + prefix));
+    assert.deepEqual(externalRequests, []);
   } finally {
     await browser?.close();
     server.close();

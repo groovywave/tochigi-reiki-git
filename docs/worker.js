@@ -1,4 +1,4 @@
-import {extract, scan, splitLaw} from './engine.mjs';
+import {extract, scan, splitLaw} from './engine.js';
 
 let corpus;
 let citations;

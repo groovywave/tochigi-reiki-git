@@ -3,7 +3,7 @@ const article = '第' + number + '条(?:の' + number + ')*';
 const articleHeading = new RegExp('^#{1,6} (' + article + ')');
 const provision = article + '(?:第' + number + '項)?(?:第' + number + '号)?';
 const clause = new RegExp('^(' + number + ')[　\\t ]+');
-const item = /^- [(（]([^）)]+)[)）]\s/;
+const item = /^- [(（]([^）)]+)[)）](?:の([0-9〇零一二三四五六七八九十百千万]+))?\s/;
 export const types = ['直接的影響', '間接的影響', '実務上の影響', '影響なし', '要確認'];
 export const normalize = text => text.normalize('NFKC');
 
@@ -40,7 +40,8 @@ export function splitLaw(law, scope) {
       continue;
     }
     const i = line.match(item);
-    if (i && scope === 'item') next(index, heading + ' 第' + paragraph + '項 第' + i[1] + '号');
+    if (i && scope === 'item') next(index, heading + ' 第' + paragraph + '項 第' + i[1] + '号' +
+      (i[2] ? 'の' + i[2] : ''));
   }
   next(lines.length, location);
   return blocks;
@@ -95,7 +96,7 @@ export function scan(corpus, query, index = new Map()) {
     matchingLaws: new Set(hits.map(h => h.lawId)).size, matchingUnits: hits.length, query}};
 }
 
-const localReference = '同(?:法|令|規則|条例|条|項|号)|前(?:条|項|号)|次(?:条|項|号)';
+const localReference = '同(?:法(?!人)|令|規則|条例|条|項|号)|前(?:条|項|号)|次(?:条|項|号)';
 const numberedName = /([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・A-Za-z0-9]{1,190}?(?:法律|条例|規則|規程|省令|政令|施行令|憲法|法|告示|要綱))\(((?:明治|大正|昭和|平成|令和)(?:元|\d+)年[^()。]{0,30}?第\d+号)/gu;
 const commonNames = ['日本国憲法', '地方自治法', '地方税法', '消費税法', '地方公務員法', '行政手続法',
   '個人情報の保護に関する法律', '道路法', '建築基準法', '学校教育法', '森林法', '河川法', '民法', '刑法'];
@@ -156,7 +157,7 @@ export function extract(corpus) {
       for (const m of text.matchAll(short)) {
         if (enactments.some(e => e.index < m.index && m.index < e.index + e[0].length)) continue;
         if (matches.some(d => d.index <= m.index && m.index < d.index + d[0].length)) continue;
-        if (!m[2] && !/^(?:同|前|次)[条項号]$/.test(m[1])) continue;
+        if (!m[2] && !/^(?:同(?:法|令|規則|条例|条|項|号)|[前次][条項号])$/.test(m[1])) continue;
         refs.push({index: m.index, raw: m[0], abbreviation: m[1], provision: m[2] ?? ''});
       }
       for (const m of text.matchAll(new RegExp(provision, 'gu'))) {

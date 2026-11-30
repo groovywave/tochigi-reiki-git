@@ -1,6 +1,6 @@
-import {checkQuery, expand, types, validateAnalysis} from './engine.mjs';
-import {csv, download, workbook} from './export.mjs';
-import {drawNetwork, graphImage, kinds} from './graph.mjs';
+import {checkQuery, expand, types, validateAnalysis} from './engine.js';
+import {csv, download, workbook} from './export.js';
+import {drawNetwork, graphImage, kinds} from './graph.js';
 
 const $ = id => document.getElementById(id);
 function element(tag, text) {
@@ -44,7 +44,7 @@ function stopWorker(message) {
 }
 function ask(type, query) {
   if (!worker) {
-    worker = new Worker('./worker.mjs', {type: 'module'});
+    worker = new Worker('./worker.js', {type: 'module'});
     worker.onmessage = ({data: {id, result, error}}) => {
       const request = pending.get(id);
       pending.delete(id);

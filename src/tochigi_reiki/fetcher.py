@@ -82,13 +82,14 @@ class PoliteFetcher:
         try:
             return urlopen(request, timeout=self.timeout)
         except URLError as exc:
-            if not isinstance(exc.reason, ssl.SSLError) or exc.reason.reason != "WRONG_SIGNATURE_TYPE":
+            if not isinstance(exc.reason, ssl.SSLError) or getattr(exc.reason, "reason", None) != "WRONG_SIGNATURE_TYPE":
                 raise
         self._sleep_if_needed()
         self._last_request_at = time.monotonic()
         opener = _official_tls_opener()
         response = opener.open(request, timeout=self.timeout)
         self._official_opener = opener
+        print("[info] using verified TLS compatibility for the official source", file=sys.stderr)
         return response
 
     def fetch_text(self, url: str) -> str:

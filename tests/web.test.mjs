@@ -4,8 +4,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
-import {checkQuery, expand, extract, normalize, scan, splitLaw, types, validateAnalysis} from '../docs/engine.mjs';
-import {csv, workbook} from '../docs/export.mjs';
+import {checkQuery, expand, extract, normalize, scan, splitLaw, types, validateAnalysis} from '../docs/engine.js';
+import {csv, workbook} from '../docs/export.js';
 
 const read = async path => JSON.parse(await readFile(new URL(path, import.meta.url)));
 const corpus = await read('../docs/data/laws.json');
