@@ -38,3 +38,40 @@ th { background: #eaf1f6; }
 .swatch.indirect { color: #16786a; border-top-style: dashed; }
 .swatch.inferred { color: #a26015; border-top-style: dotted; }
 .swatch.ai { color: #753a93; }
+
+[hidden] { display: none !important; }
+body { background: #f3f6f8; }
+main.shell { max-width: 66rem; }
+.masthead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .85rem; }
+.brand { font-weight: 750; font-size: 1.125rem; text-decoration: none; }
+.help { font-size: .9rem; }
+.workspace-nav { align-items: stretch; gap: .18rem .6rem; margin: 0 0 1.15rem; padding: 0; border-bottom: 1px solid #cbd7e0; }
+.workspace-nav a { padding: .65rem .8rem; color: #455769; text-decoration: none; border-bottom: 3px solid transparent; font-weight: 600; }
+.workspace-nav a:hover { background: #e9f0f4; }
+.workspace-nav a[aria-current] { color: #07596a; border-color: #147b87; font-weight: 750; }
+.search-card { padding: clamp(1rem, 4vw, 2.35rem); }
+.search-card h1 { font-size: clamp(1.65rem, 5vw, 2.25rem); margin-bottom: .45rem; }
+#status { margin: 0 0 .85rem; color: #4d6173; font-size: .875rem; }
+.search-intro { margin: 0 0 1.15rem; color: #455769; }
+.search-entry { display: flex; align-items: start; gap: .6rem; flex-wrap: wrap; }
+#conditions { min-width: 0; flex: 1 1 18rem; }
+#conditions .condition { margin: 0 0 .5rem; gap: .4rem .8rem; }
+#conditions .condition input[type=text] { width: 100%; max-width: 100%; }
+#conditions .condition input[type=text], #search, #cancel { min-height: 3rem; padding-inline: .85rem; }
+#search { font-weight: 750; min-width: 7.25rem; }
+.condition-options { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .8rem; }
+.search-card:has(#search-options:not([open])) .condition-options,
+.search-card:has(#search-options:not([open])) .condition:not(:first-child) { display: none; }
+.search-card:has(#search-options[open]) .condition { flex-wrap: wrap; }
+#search-options, #result-tools { color: #30495e; }
+#options-state { font-size: .85rem; font-weight: 400; }
+#audit { margin: .75rem 0 0; }
+#audit:empty { display: none; }
+#candidate-status { color: #4d6173; }
+#results summary { padding: .25rem .2rem; }
+#results details:hover { background: #f6f9fb; }
+@media (max-width: 34rem) {
+  .workspace-nav { gap: .1rem; }
+  .workspace-nav a { padding: .55rem .38rem; font-size: .9rem; }
+  #search, #cancel { flex: 1 1 auto; }
+}
