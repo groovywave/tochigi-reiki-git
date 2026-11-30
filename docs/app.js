@@ -71,7 +71,7 @@ function addCondition(condition = {pattern: '', kind: 'text', exclude: false}) {
   row.className = 'condition controls';
   const pattern = element('input');
   pattern.type = 'text';
-  pattern.placeholder = '検索語または式';
+  pattern.placeholder = '例：道路法';
   pattern.setAttribute('aria-label', '検索語または式');
   pattern.maxLength = 1000;
   pattern.value = condition.pattern;
@@ -86,8 +86,15 @@ function addCondition(condition = {pattern: '', kind: 'text', exclude: false}) {
   exclude.checked = condition.exclude;
   label.append(exclude, '除外（NOT）');
   const remove = element('button', '削除');
-  remove.onclick = () => row.remove();
-  row.append(pattern, kind, label, remove);
+  remove.onclick = () => {
+    row.remove();
+    if (!$('conditions').children.length) addCondition();
+    updateOptionsState();
+  };
+  const options = element('div');
+  options.className = 'condition-options';
+  options.append(kind, label, remove);
+  row.append(pattern, options);
   $('conditions').append(row);
   return pattern;
 }
@@ -107,7 +114,32 @@ function setQuery(query) {
   $('mode').value = query.mode;
   $('conditions').replaceChildren();
   query.conditions.forEach(addCondition);
+  updateOptionsState();
+  if ($('options-state').textContent) $('search-options').open = true;
 }
+function updateOptionsState() {
+  const query = getQuery();
+  const advanced = query.scope !== 'article' || query.mode !== 'OR' ||
+    $('conditions').children.length > 1 || query.conditions.some(c => c.kind === 'regex' || c.exclude);
+  $('options-state').textContent = advanced ? '（設定あり）' : '';
+}
+
+const panels = new Map([['search-panel', 'search-workspace'], ['network', 'network'],
+  ['copilot', 'copilot'], ['history', 'history']]);
+function showWorkspace() {
+  const requested = location.hash.slice(1);
+  const current = panels.has(requested) ? requested : 'search-panel';
+  for (const [hash, id] of panels) {
+    $(id).hidden = hash !== current;
+    const link = document.querySelector('.workspace-nav a[href="#' + hash + '"]');
+    if (hash === current) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (requested === 'candidates') $('candidates').scrollIntoView();
+}
+window.addEventListener('hashchange', showWorkspace);
+showWorkspace();
+
 function renderRuns() {
   $('audit-details').hidden = !runs.length;
   $('runs').replaceChildren(...runs.map((run, index) => {
@@ -129,12 +161,15 @@ function renderRuns() {
 function renderCandidates() {
   const filter = $('filter').value;
   const pageSize = 25;
+  $('candidates').hidden = !runs.length && !hits.size;
+  $('result-tools').hidden = !runs.length && !hits.size;
   const entries = [...hits.values()].filter(hit =>
     !filter || (analysis.get(hit.id)?.type ?? 'pending') === filter);
   currentPage = Math.min(currentPage, Math.max(0, Math.ceil(entries.length / pageSize) - 1));
   $('candidate-status').textContent = '候補 ' + hits.size + '件 ／ 未分析 ' + (hits.size - analysis.size) +
     '件 ／ 表示 ' + entries.length + '件（' + (currentPage + 1) + ' / ' +
     Math.max(1, Math.ceil(entries.length / pageSize)) + 'ページ）';
+  $('pagination').hidden = entries.length <= pageSize;
   $('previous').disabled = currentPage === 0;
   $('next').disabled = (currentPage + 1) * pageSize >= entries.length;
   const results = entries.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(hit => {
@@ -147,15 +182,24 @@ function renderCandidates() {
       element('p', 'AIの依存先 ｜ ' + (ai.dependencies.map(d => d.target).join('、') || 'なし')));
     return item;
   });
-  $('results').replaceChildren(...results);
+  $('results').replaceChildren(...(results.length ? results : [element('p', '該当する条文はありません。')]));
 }
 
-$('add').onclick = () => addCondition().focus();
+$('add').onclick = () => {
+  addCondition().focus();
+  updateOptionsState();
+};
+$('search-panel').addEventListener('change', updateOptionsState);
+$('conditions').addEventListener('input', updateOptionsState);
+$('conditions').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing && event.target.matches('input[type=text]')) $('search').click();
+});
 $('cancel').onclick = () => stopWorker('検索を中止しました');
 action('search', 'audit', async () => {
   const query = getQuery();
   checkQuery(query);
   $('search').disabled = true;
+  $('cancel').hidden = false;
   $('cancel').disabled = false;
   $('audit').textContent = '全例規を走査しています…';
   try {
@@ -166,12 +210,14 @@ action('search', 'audit', async () => {
       if (existing) existing.matched = [...new Set([...existing.matched, ...hit.matched])];
       else hits.set(hit.id, hit);
     }
-    $('audit').textContent = '検索 ' + runs.length + ' を記録しました（候補 ' + result.hits.length + '件）';
+    $('audit').textContent = '検索 ' + runs.length + ' を記録しました（今回 ' + result.hits.length + '件）';
+    currentPage = 0;
     renderRuns();
     renderCandidates();
   } finally {
     $('search').disabled = false;
     $('cancel').disabled = true;
+    $('cancel').hidden = true;
   }
 });
 $('previous').onclick = () => { currentPage--; renderCandidates(); };
@@ -321,6 +367,10 @@ function setGraph(value, source) {
   graph = value;
   view = undefined;
   nextNode++;
+  $('graph-settings').hidden = false;
+  $('graph-json').hidden = false;
+  $('diagram').hidden = true;
+  $('graph-exports').hidden = true;
   $('diagram').replaceChildren();
   $('detail').replaceChildren();
   $('node-filter').value = '';
@@ -408,6 +458,8 @@ action('draw', 'graph-status', () => {
   nextNode++;
   $('detail').replaceChildren();
   $('diagram').replaceChildren(drawNetwork(view, showNode));
+  $('diagram').hidden = false;
+  $('graph-exports').hidden = false;
   $('graph-status').textContent = view.nodes.length + 'ノード ／ ' + view.edges.length + '関係' +
     (view.truncated ? ' ｜ 表示上限60ノード。起点、方向、階層、関係種別で絞り込んでください。' : '');
 });
