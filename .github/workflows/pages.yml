@@ -1,36 +1,51 @@
 name: Reiki web
 on:
   pull_request:
-    paths: ['docs/**', 'scripts/build_web.py', '.github/workflows/pages.yml', 'laws/**', 'metadata.json']
+    branches: [main]
   push:
     branches: [main]
-    paths: ['docs/**', 'scripts/build_web.py', '.github/workflows/pages.yml', 'laws/**', 'metadata.json']
+    paths:
+      - 'docs/**'
+      - 'scripts/build_web.py'
+      - 'tests/**'
+      - '.github/workflows/pages.yml'
+      - 'laws/**'
+      - 'metadata.json'
+  workflow_run:
+    workflows: ['Sync Tochigi Reikishu']
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
-  schedule:
-    - cron: '30 4 * * *'
 permissions:
   contents: read
+concurrency:
+  group: reiki-web-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - run: python scripts/build_web.py
-      - run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          j=json.loads(Path('docs/data/laws.json').read_text())
-          assert len(j['laws']) == j['expected']
-          assert all(x['text'] and x['title'] for x in j['laws'])
-          assert len({x['path'] for x in j['laws']}) == j['expected']
-          html=Path('docs/index.html').read_text()
-          Path('/tmp/reiki.js').write_text(html.split('<script>')[1].split('</script>')[0])
-          PY
-          node --check /tmp/reiki.js
+      - run: PYTHONPATH=src python -m unittest discover -s tests
+      - run: node --test tests/web.test.mjs
+      - name: Run Chromium tests
+        env:
+          NODE_PATH: ${{ runner.temp }}/reiki-browser/node_modules
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/reiki-browser" playwright@1.62.1
+          "$NODE_PATH/.bin/playwright" install --with-deps chromium
+          node --test tests/browser.test.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

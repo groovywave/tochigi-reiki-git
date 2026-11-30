@@ -69,3 +69,28 @@ metadata.json # 最新の「内容現在」日・件数など
 - **過去履歴の扱い**: 栃木県例規集のインターネット版は最新の「内容現在」1時点分のみを公開しているため、本ツールで記録できるのは**初回同期以降の改正履歴**です。
 - **サーバー負荷への配慮**: `--delay` を極端に短くせず（推奨 1.0 秒以上）、更新チェックは `status` または通常の `sync`（`内容現在` が同じなら即終了）を使ってください。
 - **著作権**: 条例・規則等の本文自体は著作権法第 13 条により著作権の対象外ですが、例規集サイトの編集要素・利用規約に配慮し、再配布・一般公開を行う際は栃木県および配信元の利用条件を確認してください。
+
+## 例規分析 Web アプリ
+
+[栃木県例規分析](https://groovywave.github.io/tochigi-reiki-git/) は、収録例規の全文検索、引用の抽出、依存関係図、Git 履歴の新旧対照表、Microsoft 365 Copilot との手動連携を提供します。検索条件と判断結果の処理はブラウザー内で行います。[操作マニュアル](https://groovywave.github.io/tochigi-reiki-git/guide.html)
+
+### GitHub Pages の初回公開
+
+1. 統合プルリクエストを `main` にマージします。
+2. リポジトリの **Settings → Pages → Build and deployment → Source** で **GitHub Actions** を選択します。
+3. **Actions → Reiki web → Run workflow** で `main` を選び、実行します。
+4. `build` と `deploy` の成功を確認し、上記の公開 URL で基準日と収録件数を確認します。
+
+県例規集の取得は従来の **Sync Tochigi Reikishu** が担当します。そのワークフローが `main` で正常終了すると、更新後のデータから Pages を再構築します。プルリクエストではビルドとテストを実行します。
+
+### 開発・検証
+
+Git 履歴を含むチェックアウトで以下を実行します。生成物は `docs/data/` に作成されます。
+
+```sh
+python scripts/build_web.py
+PYTHONPATH=src python -m unittest discover -s tests
+node --test tests/web.test.mjs
+```
+
+Chromium の統合テストは **Reiki web** で実行されます。同じ環境をローカルに用意する場合は Node.js 24、Playwright 1.62.1 とその Chromium を使用し、`node --test tests/browser.test.mjs` を実行します。対応する既存ブラウザーを使う場合は `REIKI_CHROMIUM` に実行ファイルのパスを指定できます。
