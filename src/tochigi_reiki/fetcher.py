@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import ssl
 import sys
 import time
 from dataclasses import asdict
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin
-from urllib.request import Request, urlopen
+from urllib.parse import urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener, urlopen
 
 from .parser import (
     IndexEntry,
@@ -20,6 +21,27 @@ from .parser import (
 
 DEFAULT_BASE_URL = "https://pref.tochigi.g-reiki.net/tochigi/"
 DEFAULT_USER_AGENT = "tochigi-reiki-git/0.1 (+https://pref.tochigi.g-reiki.net/tochigi/reiki_menu.html)"
+
+
+def _is_official(url: str) -> bool:
+    parsed = urlsplit(url)
+    return parsed.scheme == "https" and parsed.netloc == "pref.tochigi.g-reiki.net"
+
+
+class _OfficialRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _is_official(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _official_tls_opener():
+    # The official IIS endpoint can negotiate a verified TLS 1.2 connection with
+    # AES256-SHA256 when its ephemeral handshake signature is incompatible with OpenSSL.
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.set_ciphers("AES256-SHA256")
+    return build_opener(HTTPSHandler(context=context), _OfficialRedirects())
 
 
 class PoliteFetcher:
@@ -43,6 +65,7 @@ class PoliteFetcher:
         self.retries = max(1, retries)
         self.user_agent = user_agent
         self._last_request_at = 0.0
+        self._official_opener = None
 
     def _sleep_if_needed(self) -> None:
         if self._last_request_at > 0 and self.delay > 0:
@@ -51,6 +74,24 @@ class PoliteFetcher:
             if remaining > 0:
                 time.sleep(remaining)
 
+    def _open(self, request: Request):
+        if not _is_official(request.full_url):
+            return urlopen(request, timeout=self.timeout)
+        if self._official_opener is not None:
+            return self._official_opener.open(request, timeout=self.timeout)
+        try:
+            return urlopen(request, timeout=self.timeout)
+        except URLError as exc:
+            if not isinstance(exc.reason, ssl.SSLError) or getattr(exc.reason, "reason", None) != "WRONG_SIGNATURE_TYPE":
+                raise
+        self._sleep_if_needed()
+        self._last_request_at = time.monotonic()
+        opener = _official_tls_opener()
+        response = opener.open(request, timeout=self.timeout)
+        self._official_opener = opener
+        print("[info] using verified TLS compatibility for the official source", file=sys.stderr)
+        return response
+
     def fetch_text(self, url: str) -> str:
         last_error: Exception | None = None
         for attempt in range(1, self.retries + 1):
@@ -58,7 +99,7 @@ class PoliteFetcher:
             req = Request(url, headers={"User-Agent": self.user_agent})
             self._last_request_at = time.monotonic()
             try:
-                with urlopen(req, timeout=self.timeout) as resp:
+                with self._open(req) as resp:
                     raw = resp.read()
                     return raw.decode("utf-8", errors="replace")
             except (HTTPError, URLError, TimeoutError, OSError) as exc:

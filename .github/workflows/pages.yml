@@ -1,0 +1,83 @@
+name: Reiki web
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'scripts/build_web.py'
+      - 'src/tochigi_reiki/**'
+      - 'tests/**'
+      - '.github/workflows/pages.yml'
+      - 'laws/**'
+      - 'metadata.json'
+  workflow_run:
+    workflows: ['Sync Tochigi Reikishu']
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reiki-web-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python scripts/build_web.py
+      - run: PYTHONPATH=src python -m unittest discover -s tests
+      - run: node --test tests/web.test.mjs
+      - name: Run Chromium tests
+        env:
+          NODE_PATH: ${{ runner.temp }}/reiki-browser/node_modules
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/reiki-browser" playwright@1.62.1
+          "$NODE_PATH/.bin/playwright" install --with-deps --only-shell chromium
+          node --test tests/browser.test.mjs
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: docs
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+
+  check-source:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the official source through the existing sync command
+        env:
+          PYTHONPATH: src
+        run: python -m tochigi_reiki.cli status

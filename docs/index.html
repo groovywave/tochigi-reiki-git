@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>栃木県例規分析</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header><div class="shell"><h1>栃木県例規分析</h1>
+<p id="status" role="status">例規を読み込んでいます…</p>
+<nav aria-label="機能"><a href="#search-panel">全文検索</a><a href="#copilot">改正影響分析</a><a href="#network">依存関係</a><a href="#history">新旧対照</a><a href="./guide.html" target="_blank" rel="noopener noreferrer">操作マニュアル</a></nav>
+</div></header>
+<main class="shell">
+<section id="search-panel"><h2>全文検索</h2>
+<div class="controls">
+<label>検索範囲 <select id="scope"><option value="article">条</option><option value="paragraph">項</option><option value="item">号</option></select></label>
+<label>含める条件の結合 <select id="mode"><option>OR</option><option>AND</option></select></label>
+</div>
+<div id="conditions"></div>
+<div class="controls"><button id="add">条件を追加</button><button class="primary" id="search" disabled>全件検索して候補に追加</button><button id="cancel" disabled>検索を中止</button></div>
+<p id="audit" role="status"></p><details id="audit-details" hidden><summary>走査記録と条件別の件数</summary><div id="runs"></div></details>
+</section>
+<section id="candidates"><h2>分析候補</h2>
+<div class="controls"><label>表示 <select id="filter"><option value="">すべて</option><option value="pending">未分析</option></select></label>
+<button id="previous">前のページ</button><button id="next">次のページ</button><button id="clear">候補を消去</button></div>
+<p id="candidate-status" role="status"></p><div id="results"></div>
+<div class="controls"><button id="csv">CSV</button><button id="xlsx">Excel</button><button id="txt">TXT</button><button id="json">JSON</button></div>
+</section>
+<section id="copilot"><h2>改正影響分析</h2>
+<label>改正の内容・分析目的<textarea id="task" rows="3" placeholder="対象法令、改正条文、施行日、変更前後の制度など"></textarea></label>
+<div class="controls"><button id="plan">検索条件の作成プロンプト</button><button id="prompt">影響分析プロンプト</button><button id="batch">未分析候補を最大30件保存</button><a href="https://m365.cloud.microsoft/" target="_blank" rel="noopener noreferrer">Microsoft 365 Copilot を開く</a></div>
+<label>手動で使用するプロンプト<textarea id="prompt-output" rows="5" readonly></textarea></label>
+<button id="copy">プロンプトをコピー</button>
+<label>Copilot の回答または保存した作業データ（JSON）<textarea id="import-text" rows="5"></textarea></label>
+<label>JSON ファイル <input id="import-file" type="file" accept=".json,application/json"></label>
+<div class="controls"><button id="import-query">検索条件を読み込む</button><button id="import-analysis">AI分析を取り込む</button><button id="restore">保存した作業を復元</button></div>
+<p id="copilot-status" role="status"></p>
+</section>
+<section id="network"><h2>依存関係</h2>
+<div class="controls"><button id="build-graph" disabled>全例規から引用を抽出</button><button id="ai-graph">AI分析から作図</button><button id="graph-json">引用・関係をJSON保存</button></div>
+<div class="controls">
+<label>起点の絞り込み <input id="node-filter" type="search"></label>
+<label>起点 <select id="root-node"></select></label>
+<label>階層 <input id="depth" type="number" min="1" max="6" value="2"></label>
+<label>方向 <select id="direction"><option value="both">両方向</option><option value="incoming">参照元</option><option value="outgoing">参照先</option></select></label>
+<button id="draw">表示</button>
+</div>
+<div id="graph-kinds" class="controls"></div>
+<p id="graph-status" role="status"></p><div id="diagram" tabindex="0" aria-label="依存関係図"></div>
+<div class="controls"><button id="svg">SVG</button><button id="png">PNG</button></div>
+<div id="detail"></div>
+</section>
+<section id="history"><h2>Git履歴の新旧対照表</h2>
+<div class="controls"><label>例規 <select id="history-law"></select></label><button id="load-history">版を取得</button>
+<label>変更版 <select id="revision"></select></label></div>
+<p id="history-status" role="status"></p><div id="history-result"></div>
+</section>
+</main>
+</body>
+</html>

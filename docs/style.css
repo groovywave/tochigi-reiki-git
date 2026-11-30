@@ -1,0 +1,40 @@
+:root { font: 16px/1.55 system-ui,sans-serif; color: #15263a; background: #f0f4f7; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shell { max-width: 74rem; margin: auto; padding: 1rem; }
+header { background: #122d49; color: white; }
+header a { color: #e4f5ff; }
+nav, .controls { display: flex; gap: .65rem 1rem; align-items: end; flex-wrap: wrap; }
+nav { padding-bottom: .5rem; }
+h1, h2, h3 { line-height: 1.25; margin: 0 0 .75rem; }
+section { background: white; border: 1px solid #d7e1eb; border-radius: .65rem; margin-bottom: 1rem; padding: 1.25rem; }
+label { display: grid; gap: .2rem; font-size: .93rem; }
+label.choice { display: flex; gap: .4rem; align-items: center; }
+input, select, textarea, button { font: inherit; padding: .35rem .65rem; border: 1px solid #8799ab; border-radius: .3rem; color: inherit; background: white; max-width: 100%; }
+select { max-width: min(100%, 26rem); }
+input[type=number] { width: 5rem; }
+textarea { width: 100%; }
+button { cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+button.primary { background: #14576a; color: white; }
+button:hover:enabled { border-color: #14576a; box-shadow: 0 0 0 1px #14576a; }
+a { color: #135b87; }
+.controls, textarea { margin: .5rem 0; }
+.condition { align-items: center; }
+.condition input[type=text] { width: min(100%, 32rem); flex: 1 1 17rem; }
+summary { cursor: pointer; font-weight: 600; }
+details { padding: .5rem 0; border-bottom: 1px solid #d7e1eb; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .5rem 0; }
+#diagram, #history-result { overflow: auto; max-height: 42rem; }
+#diagram svg { display: block; }
+#diagram [role=button] { cursor: pointer; }
+table { border-collapse: collapse; width: 100%; }
+td, th { border: 1px solid #ccd8e2; padding: .5rem; vertical-align: top; text-align: left; }
+td { width: 50%; }
+th { background: #eaf1f6; }
+:focus-visible { outline: 3px solid #147b87; outline-offset: 2px; }
+.swatch { width: 1.25rem; border-top: 3px solid; }
+.swatch.direct { color: #145c85; }
+.swatch.indirect { color: #16786a; border-top-style: dashed; }
+.swatch.inferred { color: #a26015; border-top-style: dotted; }
+.swatch.ai { color: #753a93; }
