@@ -64,3 +64,24 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  tls-diagnostics:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test official source TLS negotiation
+        shell: bash
+        run: |
+          host=pref.tochigi.g-reiki.net
+          openssl version
+          for mode in stock tls12 rsa_gcm default1 default0; do
+            echo "::group::$mode"
+            case "$mode" in
+              stock) opts=() ;;
+              tls12) opts=(-tls1_2) ;;
+              rsa_gcm) opts=(-tls1_2 -cipher 'AES128-GCM-SHA256:AES256-GCM-SHA384') ;;
+              default1) opts=(-tls1_2 -cipher 'DEFAULT@SECLEVEL=1') ;;
+              default0) opts=(-tls1_2 -cipher 'DEFAULT@SECLEVEL=0') ;;
+            esac
+            timeout 10 openssl s_client -brief -verify_return_error -verify_hostname "$host" -servername "$host" -connect "$host:443" "${opts[@]}" </dev/null || true
+            echo "::endgroup::"
