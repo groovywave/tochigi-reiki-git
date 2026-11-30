@@ -67,7 +67,10 @@ jobs:
 
   tls-diagnostics:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Test official source TLS negotiation
         shell: bash
@@ -85,3 +88,4 @@ jobs:
             esac
             timeout 10 openssl s_client -brief -verify_return_error -verify_hostname "$host" -servername "$host" -connect "$host:443" "${opts[@]}" </dev/null || true
             echo "::endgroup::"
+          done

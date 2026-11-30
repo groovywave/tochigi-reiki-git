@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFile, readdir, writeFile} from 'node:fs/promises';
+import {readFile, readdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 import {checkQuery, expand, extract, normalize, scan, splitLaw, types, validateAnalysis} from '../docs/engine.mjs';
 import {csv, workbook} from '../docs/export.mjs';
@@ -70,6 +71,8 @@ test('extraction from the full corpus and a known abbreviated citation', {timeou
   assert.ok(related.some(e => e.target === target && e.kind === '直接引用' && e.provision === '第8条第1項'));
   assert.ok(related.some(e => e.target === target && e.kind === '推定関係' && e.citation === '法第2条第2項'
     && e.evidence.includes('取得(法第2条第2項')));
+  assert.ok(related.some(e => e.kind === '推定関係' && e.citation === '省令第2条'
+    && e.target.endsWith('措置が適用される場合等を定める省令')));
   const view = expand(graph, sample.id, 2, 'outgoing', ['直接引用', '推定関係', '間接的依存関係']);
   assert.ok(view.nodes.some(n => n.id === target && n.level === 1));
   assert.ok(view.nodes.length <= 60);
@@ -99,5 +102,26 @@ test('Copilot import accepts the five categories, rejects duplicate/stale/foreig
   assert.throws(() => validateAnalysis({as_of_date: '1990-01-01', results}, hits, date));
   const values = [['日本語', '<原文>', '=1+1', '  @文字']];
   assert.equal(csv(values), '\ufeff"日本語","<原文>","\'=1+1","\'  @文字"');
-  await writeFile(join(tmpdir(), 'reiki-web-test.xlsx'), Buffer.from(await workbook(values).arrayBuffer()));
+  const dir = await mkdtemp(join(tmpdir(), 'reiki-web-'));
+  try {
+    const path = join(dir, 'export.xlsx');
+    const long = '原文🌱'.repeat(16001);
+    await writeFile(path, Buffer.from(await workbook([values[0], ['日本語', long, '=1+1', '  @文字']]).arrayBuffer()));
+    execFileSync('python', ['-c', `
+import sys, zipfile, xml.etree.ElementTree as ET
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    assert archive.testzip() is None
+    for name in archive.namelist():
+        ET.fromstring(archive.read(name))
+    sheet = ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+    rows = sheet.findall('.//{*}row')
+    values = [value.text for value in rows[1].findall('.//{*}t')]
+    assert values[0] == '日本語'
+    assert values[2] == '=1+1'
+    assert values[1] + ''.join(values[4:]) == '原文🌱' * 16001
+    assert not sheet.findall('.//{*}f')
+`, path]);
+  } finally {
+    await rm(dir, {recursive: true, force: true});
+  }
 });

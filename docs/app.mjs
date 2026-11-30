@@ -207,6 +207,14 @@ action('xlsx', 'candidate-status', () => download('reiki.xlsx', workbook(rows())
 action('json', 'candidate-status', () => jsonFile('reiki.json', snapshot()));
 action('txt', 'candidate-status', () => download('reiki.txt', new Blob([JSON.stringify(snapshot(), null, 2)], {type: 'text/plain;charset=utf-8'})));
 
+action('batch', 'copilot-status', () => {
+  if (!meta) throw Error('例規を読み込んでください');
+  const candidates = [...hits.values()].filter(hit => !analysis.has(hit.id)).slice(0, 30);
+  if (!candidates.length) throw Error('未分析候補がありません');
+  jsonFile('reiki-copilot-batch.json', {as_of_date: meta.as_of_date, task: $('task').value, candidates});
+  $('copilot-status').textContent = '未分析候補 ' + candidates.length + '件を保存しました';
+});
+
 const schema = {scope: 'article', mode: 'OR', conditions: [{pattern: '地方税法', kind: 'text', exclude: false}]};
 action('plan', 'copilot-status', () => {
   $('prompt-output').value = $('task').value + '\n\n改正の影響候補を機械抽出する検索条件を設計してください。法令名、条番号、略称、関連用語、税率、算定式、金額、関連制度、旧用語を検討してください。\n以下の形式のJSONオブジェクトのみを返してください。scope は article/paragraph/item、mode は AND/OR、kind は text/regex、除外条件の exclude は true、正規表現は JavaScript 形式でフラグ不要です。候補を広く拾う場合は OR を使ってください。\n' + JSON.stringify(schema, null, 2);
