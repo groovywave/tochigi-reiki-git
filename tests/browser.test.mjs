@@ -48,7 +48,7 @@ test('project-site URL, all-law search, Copilot, exports, history and safe rende
     await page.waitForFunction(() => document.querySelector('#audit').textContent.includes('検索 1 を記録'));
     const query = {scope: 'article', mode: 'OR', conditions: [{kind: 'text', pattern: '消費税', exclude: false}]};
     await nav('copilot').click();
-    assert.ok(await page.locator('#search-panel').isHidden());
+    await page.locator('#search-panel').waitFor({state: 'hidden'});
     await page.locator('#import-text').fill(JSON.stringify(query));
     await page.locator('#import-query').click();
     await page.goBack();
