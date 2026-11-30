@@ -178,7 +178,7 @@ export function extract(corpus) {
           else if (/^(?:同|前|次)[条項号]$/.test(ref.abbreviation)) {
             target = ref.abbreviation.startsWith('同') ? previous : law;
           } else if (candidates.size === 1) target = candidates.values().next().value;
-          target ??= {id: 'unresolved:' + ref.abbreviation, title: ref.abbreviation + '（参照先未確定）'};
+          target ??= {id: 'unresolved:' + law.id + ':' + ref.abbreviation, title: ref.abbreviation + '（参照先未確定）'};
           kind = '推定関係';
         }
         if (target.ambiguous || (target.learned && !cited && !/^\((?:明治|大正|昭和|平成|令和)/.test(after))) {
@@ -208,12 +208,11 @@ export function expand(graph, root, depth, direction, kinds, limit = 60) {
     adjacency.get(from).push([to, edge]);
   }
   for (const edge of graph.edges) {
-    if (!kinds.includes(edge.kind)) continue;
+    if (!kinds.includes(edge.kind) && !(edge.kind === '直接引用' && kinds.includes('間接的依存関係'))) continue;
     if (direction !== 'incoming') add(edge.source, edge.target, edge);
     if (direction !== 'outgoing') add(edge.target, edge.source, edge);
   }
   const levels = new Map([[root, 0]]);
-  const parent = new Map();
   const queue = [root];
   const edges = new Map();
   let truncated = false;
@@ -233,28 +232,28 @@ export function expand(graph, root, depth, direction, kinds, limit = 60) {
           continue;
         }
         levels.set(to, level + 1);
-        parent.set(to, {from, edge});
         queue.push(to);
       }
-      record(edge);
+      if (kinds.includes(edge.kind)) record(edge);
     }
   }
-  for (const id of queue) {
-    if (levels.get(id) < 2) continue;
-    const path = [];
-    let current = id;
-    while (parent.has(current)) {
-      const step = parent.get(current);
-      path.unshift(step.edge);
-      current = step.from;
-    }
-    if (kinds.includes('間接的依存関係') && path.every(e => ['直接引用', '間接的依存関係'].includes(e.kind))) {
-      const incoming = path[0].target === root;
-      const chain = incoming ? [...path].reverse() : path;
-      if (chain.every((edge, i) => i === 0 || edge.source === chain[i - 1].target)) {
-        record({source: incoming ? id : root, target: incoming ? root : id,
-          kind: '間接的依存関係', evidence: chain.map(e => nodes.get(e.source).title).concat(nodes.get(chain.at(-1).target).title).join(' → '),
-          chain});
+  if (kinds.includes('間接的依存関係')) {
+    for (const orientation of ['outgoing', 'incoming']) {
+      if (direction !== 'both' && direction !== orientation) continue;
+      const paths = new Map([[root, []]]);
+      for (const [from, path] of paths) {
+        if (path.length === depth) continue;
+        for (const [to, edge] of adjacency.get(from) ?? []) {
+          if (paths.has(to) || !levels.has(to) || edge.kind !== '直接引用' ||
+              (orientation === 'outgoing' ? edge.source !== from : edge.target !== from)) continue;
+          const chain = orientation === 'outgoing' ? [...path, edge] : [edge, ...path];
+          paths.set(to, chain);
+          if (chain.length > 1) {
+            record({source: chain[0].source, target: chain.at(-1).target, kind: '間接的依存関係',
+              evidence: chain.map(e => nodes.get(e.source).title).concat(nodes.get(chain.at(-1).target).title).join(' → '),
+              chain});
+          }
+        }
       }
     }
   }

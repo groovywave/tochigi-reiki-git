@@ -31,25 +31,28 @@ def parse(raw):
 def history():
     entries = {}
     for row in git("log", "--first-parent", "--format=@%H %cs", "--name-only",
-                   "--diff-merges=first-parent", "--", "laws").splitlines():
+                   "--no-renames", "--diff-merges=first-parent", "--", "laws").splitlines():
         if row.startswith("@"):
             sha, date = row[1:].split()
         elif re.fullmatch(r"laws/[a-z]+/[A-Za-z0-9]+\.md", row):
-            entries.setdefault(row, []).append([sha, date])
-    for path, versions in entries.items():
+            law_id = Path(row).stem
+            entries.setdefault(law_id, {}).setdefault((sha, date), []).append(row)
+    index = []
+    for law_id, versions in sorted(entries.items()):
         changes = []
         old = []
-        for sha, date in reversed(versions):
-            tree = git("ls-tree", sha, "--", path)
-            new = parse(git("show", f"{sha}:{path}"))[1].splitlines() if tree else []
+        for (sha, date), paths in reversed(versions.items()):
+            present = [path for path in paths if git("ls-tree", sha, "--", path)]
+            path = present[0] if present else paths[0]
+            new = parse(git("show", f"{sha}:{path}"))[1].splitlines() if present else []
             matcher = difflib.SequenceMatcher(None, old, new)
             rows = [[i + 1, j + 1, old[i:k], new[j:l]]
                     for code, i, k, j, l in matcher.get_opcodes() if code != "equal"]
             changes.append({"sha": sha, "date": date, "rows": rows})
             old = new
-        write(OUT / "history" / f"{Path(path).stem}.json", list(reversed(changes)))
-    return [{"id": Path(path).stem, "path": path, "revisions": len(v)}
-            for path, v in sorted(entries.items())]
+        write(OUT / "history" / f"{law_id}.json", list(reversed(changes)))
+        index.append({"id": law_id, "path": path, "revisions": len(changes)})
+    return index
 
 
 def main():

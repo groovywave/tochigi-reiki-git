@@ -7,6 +7,7 @@ on:
     paths:
       - 'docs/**'
       - 'scripts/build_web.py'
+      - 'src/tochigi_reiki/**'
       - 'tests/**'
       - '.github/workflows/pages.yml'
       - 'laws/**'
@@ -44,7 +45,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/reiki-browser/node_modules
         run: |
           npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/reiki-browser" playwright@1.62.1
-          "$NODE_PATH/.bin/playwright" install --with-deps chromium
+          "$NODE_PATH/.bin/playwright" install --with-deps --only-shell chromium
           node --test tests/browser.test.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -65,27 +66,18 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-  tls-diagnostics:
+
+  check-source:
     if: github.event_name == 'pull_request'
-    strategy:
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-26.04]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     steps:
-      - name: Test official source TLS negotiation
-        shell: bash
-        run: |
-          host=pref.tochigi.g-reiki.net
-          openssl version
-          for mode in stock tls12 rsa_gcm default1 default0; do
-            echo "::group::$mode"
-            case "$mode" in
-              stock) opts=() ;;
-              tls12) opts=(-tls1_2) ;;
-              rsa_gcm) opts=(-tls1_2 -cipher 'AES128-GCM-SHA256:AES256-GCM-SHA384') ;;
-              default1) opts=(-tls1_2 -cipher 'DEFAULT@SECLEVEL=1') ;;
-              default0) opts=(-tls1_2 -cipher 'DEFAULT@SECLEVEL=0') ;;
-            esac
-            timeout 10 openssl s_client -brief -verify_return_error -verify_hostname "$host" -servername "$host" -connect "$host:443" "${opts[@]}" </dev/null || true
-            echo "::endgroup::"
-          done
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the official source through the existing sync command
+        env:
+          PYTHONPATH: src
+        run: python -m tochigi_reiki.cli status

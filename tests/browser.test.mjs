@@ -42,7 +42,7 @@ test('project-site URL, all-law search, Copilot, exports, history and safe rende
     await page.locator('#import-query').click();
     await page.locator('#search').click();
     await page.waitForFunction(() => document.querySelector('#audit').textContent.includes('検索 1 を記録'));
-    assert.ok((await page.locator('#runs summary').innerText()).includes('処理 ' + corpus.expected + ' ／ 失敗 0'));
+    assert.match(await page.locator('#runs summary').textContent(), new RegExp('処理 ' + corpus.expected + ' ／ 失敗 0'));
     const before = await page.locator('#candidate-status').innerText();
     await page.locator('#search').click();
     await page.waitForFunction(() => document.querySelector('#audit').textContent.includes('検索 2 を記録'));
@@ -56,6 +56,10 @@ test('project-site URL, all-law search, Copilot, exports, history and safe rende
     }
     const snapshot = JSON.parse(await exported('json'));
     assert.equal(snapshot.runs.length, 2);
+    assert.equal(snapshot.runs[0].expected, corpus.expected);
+    assert.equal(snapshot.runs[0].processed, corpus.expected);
+    assert.deepEqual(snapshot.runs[0].errors, []);
+    assert.equal(JSON.parse(await exported('batch')).candidates.length, Math.min(30, snapshot.candidates.length));
     assert.ok(snapshot.candidates.length > 0);
     const hostileContent = '<script>window.reikiXss = true</script>';
     const result = {as_of_date: corpus.as_of_date, results: [{id: snapshot.candidates[0].id,
